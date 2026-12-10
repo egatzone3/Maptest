@@ -800,6 +800,37 @@
                         <div id="adminReportsList" class="space-y-3"></div>
                     </div>
 
+                    <section id="adminFieldRoutesSection" class="order-2 mt-10 border-b border-orange-500/40 pb-6">
+                        <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                            <div><h5 class="text-lg font-bold text-orange-300">จัดการเส้นทางภาคสนาม</h5><p class="text-xs text-gray-400 mt-1">แอดมินเพิ่มข้อมูลการ์ดและลิงก์ไฟล์ KML, KMZ, GPX หรือ GeoJSON จาก Google Drive</p></div>
+                            <button type="button" id="resetFieldRouteFormBtn" class="px-3 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-500">ล้างฟอร์ม</button>
+                        </div>
+                        <form id="adminFieldRouteForm" class="space-y-3">
+                            <input type="hidden" id="fieldRouteId">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <input id="fieldRouteLineName" required placeholder="ชื่อแนวสาย เช่น 115 kV HY2-SDO" class="px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white placeholder-gray-400">
+                                <input id="fieldRoutePoleLabel" required placeholder="เสาต้นที่ 01/01 (001)" class="px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white placeholder-gray-400">
+                                <input id="fieldRoutePoleNumber" placeholder="หมายเลขเสา เช่น 001" class="px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white placeholder-gray-400">
+                                <select id="fieldRouteDifficulty" class="px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white"><option value="">ระดับความยาก</option><option>ง่าย</option><option>ปานกลาง</option><option>ยาก</option><option>ยากมาก</option></select>
+                                <input id="fieldRouteFileType" required placeholder="ชนิดไฟล์ เช่น KML หรือ GPX" class="px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white placeholder-gray-400">
+                                <input id="fieldRouteFileUrl" type="url" required placeholder="ลิงก์ไฟล์ Google Drive ที่เปิดให้ดูได้" class="px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white placeholder-gray-400">
+                            </div>
+                            <div class="rounded-lg border border-cyan-500/30 bg-cyan-950/20 p-3">
+                                <label for="fieldRouteFileInput" class="block text-sm font-medium text-cyan-200">อัปโหลดไฟล์เข้าโฟลเดอร์เส้นทางภาคสนาม</label>
+                                <div class="mt-2 flex flex-wrap items-center gap-2"><input id="fieldRouteFileInput" type="file" accept=".kml,.kmz,.gpx,.geojson,.json" class="block max-w-full text-sm text-gray-300 file:mr-3 file:rounded file:border-0 file:bg-cyan-600 file:px-3 file:py-2 file:text-white"><button type="button" id="uploadFieldRouteFileBtn" class="rounded-lg bg-cyan-600 px-3 py-2 text-sm font-bold text-white hover:bg-cyan-700">อัปโหลดเข้า Google Drive</button></div>
+                                <p id="fieldRouteUploadStatus" class="mt-2 text-xs text-gray-400">เลือกไฟล์แล้วกดอัปโหลด ระบบจะนำลิงก์ไปใส่ในช่องด้านบนให้อัตโนมัติ</p>
+                            </div>
+                            <textarea id="fieldRouteDescription" rows="2" placeholder="รายละเอียดเส้นทาง หรือข้อควรระวัง" class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white placeholder-gray-400"></textarea>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <input id="fieldRouteRecordedBy" placeholder="ผู้บันทึกเส้นทาง" class="px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white placeholder-gray-400">
+                                <select id="fieldRouteStatus" class="px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white"><option value="draft">ซ่อนไว้ตรวจสอบ</option><option value="published">เผยแพร่ให้เจ้าหน้าที่เห็น</option></select>
+                            </div>
+                            <button type="submit" class="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700">บันทึกข้อมูลเส้นทาง</button>
+                            <p id="adminFieldRouteMessage" class="text-xs text-gray-400" aria-live="polite"></p>
+                        </form>
+                        <div id="adminFieldRoutesList" class="mt-5 space-y-3"></div>
+                    </section>
+
                     <div id="adminContactMessagesSection" class="order-2 mt-10 border-b border-gray-600 pb-6">
                         <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
                             <div>
@@ -1616,6 +1647,7 @@
                 calendarSection?.classList.add('hidden');
                 lineCatalogSection?.classList.add('hidden');
                 adminModal.classList.toggle('hidden', !showAdmin);
+                if (showAdmin) loadAdminFieldRoutes();
             };
             const themeToggle = document.getElementById('themeToggle');
             const sunIcon = document.getElementById('sun-icon');
@@ -1641,6 +1673,23 @@
             const adminLoginBtn = document.getElementById('adminLoginBtn');
             const adminModal = document.getElementById('adminModal');
             const closeAdminModalBtn = document.getElementById('closeAdminModalBtn');
+            const adminFieldRouteForm = document.getElementById('adminFieldRouteForm');
+            const fieldRouteIdInput = document.getElementById('fieldRouteId');
+            const fieldRouteLineNameInput = document.getElementById('fieldRouteLineName');
+            const fieldRoutePoleLabelInput = document.getElementById('fieldRoutePoleLabel');
+            const fieldRoutePoleNumberInput = document.getElementById('fieldRoutePoleNumber');
+            const fieldRouteDifficultyInput = document.getElementById('fieldRouteDifficulty');
+            const fieldRouteFileTypeInput = document.getElementById('fieldRouteFileType');
+            const fieldRouteFileUrlInput = document.getElementById('fieldRouteFileUrl');
+            const fieldRouteFileInput = document.getElementById('fieldRouteFileInput');
+            const uploadFieldRouteFileBtn = document.getElementById('uploadFieldRouteFileBtn');
+            const fieldRouteUploadStatus = document.getElementById('fieldRouteUploadStatus');
+            const fieldRouteDescriptionInput = document.getElementById('fieldRouteDescription');
+            const fieldRouteRecordedByInput = document.getElementById('fieldRouteRecordedBy');
+            const fieldRouteStatusInput = document.getElementById('fieldRouteStatus');
+            const adminFieldRoutesList = document.getElementById('adminFieldRoutesList');
+            const adminFieldRouteMessage = document.getElementById('adminFieldRouteMessage');
+            const resetFieldRouteFormBtn = document.getElementById('resetFieldRouteFormBtn');
             const newsListContainer = document.getElementById('newsList');
             const newsForm = document.getElementById('newsForm');
             const newsIdInput = document.getElementById('newsId');
@@ -3603,6 +3652,35 @@
             };
             const finishRouteRecording = () => { stopRouteWatch(); routeIsRecording = false; routeIsPaused = false; routeRecorderMessage.textContent = routePoints.length >= 2 ? 'บันทึกเส้นทางเสร็จแล้ว สามารถดาวน์โหลดไฟล์ได้' : 'จบการบันทึกแล้ว แต่มีจุด GPS น้อยเกินไป'; startRouteBtn.disabled = false; pauseRouteBtn.disabled = true; stopRouteBtn.disabled = true; updateRouteRecorderUi(); };
             const routeMetadata = () => ({ name: routeNameInput.value.trim() || 'เส้นทางภาคสนาม', poleNumber: routePoleInput.value.trim(), difficulty: routeDifficultyInput.value, recordedAt: routePoints[0]?.timestamp || new Date().toISOString(), finishedAt: new Date().toISOString(), pointCount: routePoints.length, distanceMeters: Math.round(routeTotalMeters()) });
+            const resetFieldRouteForm = () => { adminFieldRouteForm?.reset(); fieldRouteIdInput.value = ''; fieldRouteStatusInput.value = 'draft'; adminFieldRouteMessage.textContent = ''; };
+            const routeDriveUploadUrl = 'ใส่_WEB_APP_URL_ของ_RouteDriveUpload_gs_ที่นี่';
+            const routeDriveUploadToken = 'เปลี่ยนเป็นรหัสลับสำหรับอัปโหลดเส้นทาง';
+            const uploadFieldRouteFile = async () => {
+                const file = fieldRouteFileInput?.files?.[0];
+                if (!file) { fieldRouteUploadStatus.textContent = 'กรุณาเลือกไฟล์ก่อนอัปโหลด'; return; }
+                if (routeDriveUploadUrl.startsWith('ใส่_')) { fieldRouteUploadStatus.textContent = 'กรุณาใส่ Web app URL ของ RouteDriveUpload.gs ใน HTML ก่อนใช้งาน'; return; }
+                if (file.size > 25 * 1024 * 1024) { fieldRouteUploadStatus.textContent = 'ไฟล์ต้องมีขนาดไม่เกิน 25 MB'; return; }
+                fieldRouteUploadStatus.textContent = `กำลังอัปโหลด ${file.name}...`; uploadFieldRouteFileBtn.disabled = true;
+                try {
+                    const base64 = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.onerror = reject; reader.readAsDataURL(file); });
+                    const response = await fetch(routeDriveUploadUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'upload_route', token: routeDriveUploadToken, fileName: file.name, mimeType: file.type || 'application/octet-stream', base64 }) });
+                    const result = await response.json(); if (!response.ok || !result.ok) throw new Error(result.error || 'อัปโหลดไม่สำเร็จ');
+                    fieldRouteFileUrlInput.value = result.directUrl || result.viewUrl; fieldRouteFileTypeInput.value = file.name.split('.').pop().toUpperCase(); fieldRouteUploadStatus.textContent = `อัปโหลดสำเร็จ: ${result.fileName}`;
+                } catch (error) { console.error(error); fieldRouteUploadStatus.textContent = `อัปโหลดไม่สำเร็จ: ${error.message}`; } finally { uploadFieldRouteFileBtn.disabled = false; }
+            };
+            uploadFieldRouteFileBtn?.addEventListener('click', uploadFieldRouteFile);
+            const fieldRouteDate = value => value?.toDate ? value.toDate().toLocaleString('th-TH') : (value ? new Date(value).toLocaleString('th-TH') : '-');
+            const renderAdminFieldRoutes = routes => {
+                if (!adminFieldRoutesList) return;
+                adminFieldRoutesList.innerHTML = routes.length ? routes.map(route => `<div class="rounded-lg border border-gray-600 bg-gray-700 p-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><strong class="text-orange-200">${escapeXml(route.lineName || '-')}</strong><span class="ml-2 text-cyan-200">เสาต้นที่ ${escapeXml(route.poleLabel || '-')}</span><p class="mt-1 text-xs text-gray-400">${escapeXml(route.fileType || '-')} | ${route.status === 'published' ? 'เผยแพร่แล้ว' : 'ซ่อนไว้ตรวจสอบ'} | ${fieldRouteDate(route.updatedAt || route.createdAt)}</p></div><div class="flex gap-2"><button type="button" data-field-route-edit="${route.id}" class="rounded bg-blue-600 px-3 py-1 text-sm text-white">แก้ไข</button><button type="button" data-field-route-delete="${route.id}" class="rounded bg-red-600 px-3 py-1 text-sm text-white">ลบ</button></div></div></div>`).join('') : '<p class="rounded-lg border border-dashed border-gray-600 p-5 text-center text-gray-400">ยังไม่มีข้อมูลเส้นทางใน Firestore</p>';
+            };
+            let adminFieldRoutesCache = [];
+            const loadAdminFieldRoutes = async () => { try { const snapshot = await db.collection('fieldRoutes').orderBy('createdAt', 'desc').get(); adminFieldRoutesCache = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })); renderAdminFieldRoutes(adminFieldRoutesCache); } catch (error) { console.error(error); adminFieldRouteMessage.textContent = 'โหลดเส้นทางไม่สำเร็จ กรุณาตรวจสอบ Firestore Rules หรือสร้างดัชนีตามข้อความแจ้งเตือน'; } };
+            const loadPublishedFieldRoutes = async () => { try { const snapshot = await db.collection('fieldRoutes').where('status', '==', 'published').get(); const remoteRoutes = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), source: 'firestore' })); routeLibrary = [...remoteRoutes, ...routeLibrary.filter(item => item.source !== 'firestore')]; renderRouteLibrary(); } catch (error) { console.warn('โหลดเส้นทางที่เผยแพร่ไม่สำเร็จ', error); } };
+            adminFieldRouteForm?.addEventListener('submit', async event => { event.preventDefault(); if (!auth.currentUser) { adminFieldRouteMessage.textContent = 'กรุณาล็อกอินผู้ดูแลก่อนบันทึก'; return; } const payload = { lineName: fieldRouteLineNameInput.value.trim(), poleLabel: fieldRoutePoleLabelInput.value.trim(), poleNumber: fieldRoutePoleNumberInput.value.trim(), difficulty: fieldRouteDifficultyInput.value, fileType: fieldRouteFileTypeInput.value.trim().toUpperCase(), fileUrl: fieldRouteFileUrlInput.value.trim(), description: fieldRouteDescriptionInput.value.trim(), recordedBy: fieldRouteRecordedByInput.value.trim(), status: fieldRouteStatusInput.value, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: auth.currentUser.email || '' }; try { const id = fieldRouteIdInput.value; if (id) await db.collection('fieldRoutes').doc(id).update(payload); else await db.collection('fieldRoutes').add({ ...payload, createdAt: firebase.firestore.FieldValue.serverTimestamp(), createdBy: auth.currentUser.email || '' }); adminFieldRouteMessage.textContent = 'บันทึกข้อมูลเส้นทางเรียบร้อยแล้ว'; resetFieldRouteForm(); await loadAdminFieldRoutes(); await loadPublishedFieldRoutes(); window.notifyAdminActivity?.(id ? 'แก้ไขเส้นทางภาคสนาม' : 'เพิ่มเส้นทางภาคสนาม', payload.lineName); } catch (error) { console.error(error); adminFieldRouteMessage.textContent = 'บันทึกไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ Firestore'; } });
+            adminFieldRoutesList?.addEventListener('click', async event => { const editId = event.target.closest('[data-field-route-edit]')?.dataset.fieldRouteEdit; const deleteId = event.target.closest('[data-field-route-delete]')?.dataset.fieldRouteDelete; if (editId) { const route = adminFieldRoutesCache.find(item => item.id === editId); if (!route) return; fieldRouteIdInput.value = route.id; fieldRouteLineNameInput.value = route.lineName || ''; fieldRoutePoleLabelInput.value = route.poleLabel || ''; fieldRoutePoleNumberInput.value = route.poleNumber || ''; fieldRouteDifficultyInput.value = route.difficulty || ''; fieldRouteFileTypeInput.value = route.fileType || ''; fieldRouteFileUrlInput.value = route.fileUrl || ''; fieldRouteDescriptionInput.value = route.description || ''; fieldRouteRecordedByInput.value = route.recordedBy || ''; fieldRouteStatusInput.value = route.status || 'draft'; adminFieldRouteForm.scrollIntoView({ behavior: 'smooth', block: 'start' }); } if (deleteId && confirm('ยืนยันการลบข้อมูลเส้นทางนี้หรือไม่')) { try { await db.collection('fieldRoutes').doc(deleteId).delete(); await loadAdminFieldRoutes(); await loadPublishedFieldRoutes(); adminFieldRouteMessage.textContent = 'ลบข้อมูลเส้นทางแล้ว'; } catch (error) { adminFieldRouteMessage.textContent = 'ลบไม่สำเร็จ กรุณาตรวจสอบสิทธิ์'; } } });
+            resetFieldRouteFormBtn?.addEventListener('click', resetFieldRouteForm);
+            loadPublishedFieldRoutes();
             const escapeXml = value => String(value ?? '').replace(/[<>&'\"]/g, character => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '\"': '&quot;' }[character]));
             const routeLibraryStorageKey = 'egat_route_library_preview_v1';
             let routeLibrary = [];
@@ -3617,13 +3695,17 @@
                 if (extension === 'gpx') return [...text.matchAll(/<trkpt[^>]*lat=["']([^"']+)["'][^>]*lon=["']([^"']+)["'][^>]*>/gi)].map(match => ({ lat: Number(match[1]), lng: Number(match[2]) })).filter(point => Number.isFinite(point.lat) && Number.isFinite(point.lng));
                 return [...text.matchAll(/<coordinates[^>]*>([\s\S]*?)<\/coordinates>/gi)].flatMap(match => match[1].trim().split(/\s+/).map(value => { const [lng, lat] = value.split(',').map(Number); return { lat, lng }; })).filter(point => Number.isFinite(point.lat) && Number.isFinite(point.lng));
             };
-            const showLibraryRoute = item => {
-                if (!item?.points?.length) return;
+            const showLibraryRoute = async item => {
+                if (!item) return;
+                if (!item.points?.length && item.fileUrl) {
+                    try { routeRecorderMessage.textContent = 'กำลังโหลดไฟล์เส้นทางจาก Google Drive...'; const response = await fetch(item.fileUrl); if (!response.ok) throw new Error('โหลดไฟล์ไม่สำเร็จ'); const text = await response.text(); item.points = routeCoordinatesFromText(text, (item.fileType || item.fileUrl).toLowerCase().replace(/[^a-z]/g, '')); } catch (error) { routeRecorderMessage.textContent = 'โหลดเส้นทางไม่สำเร็จ กรุณาตรวจสอบลิงก์ไฟล์และสิทธิ์การเข้าถึง'; return; }
+                }
+                if (!item.points?.length) { routeRecorderMessage.textContent = 'การ์ดนี้ยังไม่มีข้อมูลจุดเส้นทางสำหรับแสดงบนแผนที่'; return; }
                 routePoints = item.points.map(point => ({ ...point, accuracy: point.accuracy || 0, timestamp: point.timestamp || new Date().toISOString() }));
                 initRouteRecorderMap(); routeRecorderPolyline.setLatLngs(routePoints.map(point => [point.lat, point.lng])); routeRecorderMarker?.remove(); const last = routePoints[routePoints.length - 1]; routeRecorderMarker = L.circleMarker([last.lat, last.lng], { radius: 8, color: '#22d3ee', fillColor: '#06b6d4', fillOpacity: 1 }).addTo(routeRecorderMap); routeRecorderMap.fitBounds(routeRecorderPolyline.getBounds(), { padding: [20, 20] }); routeNameInput.value = item.lineName || ''; routePoleInput.value = item.poleLabel || ''; routeDifficultyInput.value = item.difficulty || ''; routeRecorderMessage.textContent = `กำลังแสดงเส้นทางจริง: ${item.lineName}`; updateRouteRecorderUi();
             };
             const renderRouteLibrary = () => {
-                if (!routeLibraryCards) return; routeLibrarySummary.textContent = routeLibrary.length ? `${routeLibrary.length} รายการ` : 'ยังไม่มีรายการ'; routeLibraryCards.innerHTML = routeLibrary.length ? routeLibrary.map((item, index) => `<article class="rounded-xl border border-gray-600 bg-gray-700 p-4"><h5 class="font-bold text-orange-200">${escapeXml(item.lineName || 'ไม่ระบุชื่อแนวสาย')}</h5><p class="mt-1 text-sm text-cyan-200">เสาต้นที่ ${escapeXml(item.poleLabel || 'ยังไม่ระบุ')}</p><p class="mt-1 text-xs text-gray-300">ไฟล์: ${escapeXml(item.fileName || '-')} | ${item.points.length} จุด</p><button type="button" data-route-library-index="${index}" class="mt-3 rounded-lg bg-cyan-600 px-3 py-2 text-sm font-bold text-white hover:bg-cyan-700">ดูเส้นทางในแผนที่</button></article>`).join('') : '<p class="rounded-xl border border-dashed border-gray-600 p-6 text-center text-gray-400 md:col-span-2">ยังไม่มีข้อมูลเส้นทางจากแอดมิน</p>'; };
+                if (!routeLibraryCards) return; routeLibrarySummary.textContent = routeLibrary.length ? `${routeLibrary.length} รายการ` : 'ยังไม่มีรายการ'; routeLibraryCards.innerHTML = routeLibrary.length ? routeLibrary.map((item, index) => `<article class="rounded-xl border border-gray-600 bg-gray-700 p-4"><h5 class="font-bold text-orange-200">${escapeXml(item.lineName || 'ไม่ระบุชื่อแนวสาย')}</h5><p class="mt-1 text-sm text-cyan-200">เสาต้นที่ ${escapeXml(item.poleLabel || 'ยังไม่ระบุ')}</p><p class="mt-1 text-xs text-gray-300">ไฟล์: ${escapeXml(item.fileName || item.fileType || '-')} | ${(item.points || []).length || 'รอโหลด'} จุด</p><button type="button" data-route-library-index="${index}" class="mt-3 rounded-lg bg-cyan-600 px-3 py-2 text-sm font-bold text-white hover:bg-cyan-700">ดูเส้นทางในแผนที่</button></article>`).join('') : '<p class="rounded-xl border border-dashed border-gray-600 p-6 text-center text-gray-400 md:col-span-2">ยังไม่มีข้อมูลเส้นทางจากแอดมิน</p>'; };
             const importRouteFile = async file => {
                 try { const extension = file.name.toLowerCase().split('.').pop(); let text; if (extension === 'kmz') { const zip = await JSZip.loadAsync(await file.arrayBuffer()); const entry = Object.values(zip.files).find(item => item.name.toLowerCase().endsWith('.kml')); if (!entry) throw new Error('ไม่พบไฟล์ KML ใน KMZ'); text = await entry.async('text'); } else text = await file.text(); const points = routeCoordinatesFromText(text, extension); if (points.length < 2) throw new Error('ไม่พบเส้นทางอย่างน้อย 2 จุด'); const item = { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, lineName: file.name.replace(/\.(kml|kmz|gpx|geojson|json)$/i, ''), poleLabel: 'ยังไม่ระบุ', fileName: file.name, difficulty: '', points }; routeLibrary.unshift(item); writeRouteLibrary(); renderRouteLibrary(); showLibraryRoute(item); routeImportMessage.textContent = `นำเข้า ${file.name} สำเร็จ ${points.length} จุด`; } catch (error) { routeImportMessage.textContent = `นำเข้าไฟล์ไม่สำเร็จ: ${error.message}`; } };
             readRouteLibrary();
