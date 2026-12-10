@@ -9,6 +9,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIINfQ3U8GpB5H9xX4h5GgQF1W5V0Q8p1M=" crossorigin="">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <link rel="manifest" href="./manifest.json">
@@ -497,14 +498,36 @@
             </div>
         </section>
 
-        <!-- Field route recorder: records only the real GPS track walked by the user -->
+        <!-- Field route library: real tracks recorded by Geo Tracker and approved by an admin -->
         <section id="routeRecorderSection" class="hidden mb-10 rounded-xl bg-gray-800 p-5 shadow-2xl transition-colors duration-500">
-            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h3 class="text-2xl font-bold text-orange-300">บันทึกเส้นทางภาคสนาม</h3>
-                    <p class="mt-1 text-sm text-gray-400">บันทึกเส้นทาง GPS ที่เดินทางจริงเท่านั้น ไม่ใช้เส้นทางที่ Google Maps คำนวณแทน</p>
+                    <h3 class="text-2xl font-bold text-orange-300">เส้นทางภาคสนามจริง</h3>
+                    <p class="mt-1 text-sm text-gray-400">ใช้เส้นทางที่บันทึกจาก Geo Tracker และผ่านการเพิ่มข้อมูลโดยแอดมินเท่านั้น</p>
                 </div>
                 <button type="button" id="closeRouteRecorderBtn" class="rounded-lg bg-gray-600 px-4 py-2 text-white hover:bg-gray-500">กลับหน้าหลัก</button>
+            </div>
+            <div class="mb-5 grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div class="rounded-xl border border-orange-500/40 bg-orange-950/30 p-4">
+                    <h4 class="mb-2 font-bold text-orange-200">บันทึกเส้นทางด้วย Geo Tracker</h4>
+                    <p class="mb-3 text-sm text-gray-300">เปิดแอปเพื่อบันทึกเส้นทางจริงได้แม้ไม่มีอินเทอร์เน็ต แล้วส่งออกเป็น KML, KMZ หรือ GPX ให้แอดมินตรวจสอบ</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" id="geoTrackerInstalledBtn" class="rounded-lg bg-orange-600 px-4 py-2 font-bold text-white hover:bg-orange-700">มีแอปแล้ว เปิด Geo Tracker</button>
+                        <button type="button" id="geoTrackerDownloadBtn" class="rounded-lg bg-gray-700 px-4 py-2 font-bold text-white hover:bg-gray-600">ยังไม่มีแอป ดาวน์โหลด</button>
+                    </div>
+                    <p id="geoTrackerMessage" class="mt-2 text-xs text-gray-400" aria-live="polite"></p>
+                </div>
+                <div class="rounded-xl border border-cyan-500/40 bg-cyan-950/30 p-4">
+                    <h4 class="mb-2 font-bold text-cyan-200">นำเข้าไฟล์เส้นทาง</h4>
+                    <p class="mb-3 text-sm text-gray-300">รองรับ KML, KMZ, GPX และ GeoJSON สำหรับตรวจสอบเบื้องต้นในเครื่องนี้</p>
+                    <input id="routeImportFileInput" type="file" accept=".kml,.kmz,.gpx,.geojson,.json,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/gpx+xml,application/geo+json" class="hidden">
+                    <button type="button" id="routeImportFileBtn" class="rounded-lg bg-cyan-600 px-4 py-2 font-bold text-white hover:bg-cyan-700">เพิ่มข้อมูล KML / KMZ / GPX / GeoJSON</button>
+                    <p id="routeImportMessage" class="mt-2 text-xs text-gray-400" aria-live="polite">ไฟล์ที่นำเข้าจะปรากฏเป็นการ์ดด้านล่าง</p>
+                </div>
+            </div>
+            <div class="mb-5">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2"><h4 class="text-xl font-bold text-white">รายการเส้นทางที่แอดมินเพิ่ม</h4><span id="routeLibrarySummary" class="text-sm text-gray-400">ยังไม่มีรายการ</span></div>
+                <div id="routeLibraryCards" class="grid grid-cols-1 gap-3 md:grid-cols-2"></div>
             </div>
             <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
                 <div class="rounded-lg bg-gray-700 p-3"><p class="text-xs text-gray-400">สถานะ</p><p id="routeRecorderStatus" class="font-bold text-yellow-300">ยังไม่เริ่มบันทึก</p></div>
@@ -518,16 +541,16 @@
                 <select id="routeDifficultyInput" class="rounded-lg border border-gray-600 bg-gray-700 px-3 py-3 text-white focus:outline-none focus:ring-2 focus:ring-orange-500"><option value="">ระดับความยาก</option><option>ง่าย</option><option>ปานกลาง</option><option>ยาก</option><option>ยากมาก</option></select>
             </div>
             <div class="mb-4 flex flex-wrap gap-2">
-                <button type="button" id="startRouteBtn" class="rounded-lg bg-green-600 px-4 py-2 font-bold text-white hover:bg-green-700">เริ่มบันทึก</button>
+                <button type="button" id="startRouteBtn" class="rounded-lg bg-green-600 px-4 py-2 font-bold text-white hover:bg-green-700">เริ่มบันทึกจากเว็บ</button>
                 <button type="button" id="pauseRouteBtn" disabled class="rounded-lg bg-yellow-600 px-4 py-2 font-bold text-white hover:bg-yellow-700 disabled:cursor-not-allowed disabled:opacity-50">หยุดชั่วคราว</button>
                 <button type="button" id="stopRouteBtn" disabled class="rounded-lg bg-red-600 px-4 py-2 font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50">หยุดและจบเส้นทาง</button>
                 <button type="button" id="clearRouteBtn" class="rounded-lg bg-gray-600 px-4 py-2 font-bold text-white hover:bg-gray-500">ล้างข้อมูล</button>
                 <button type="button" id="downloadRouteGeoJsonBtn" disabled class="rounded-lg bg-blue-600 px-4 py-2 font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">ดาวน์โหลด GeoJSON</button>
                 <button type="button" id="downloadRouteKmlBtn" disabled class="rounded-lg bg-indigo-600 px-4 py-2 font-bold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">ดาวน์โหลด KML</button>
             </div>
-            <p id="routeRecorderMessage" class="mb-3 text-sm text-gray-300" aria-live="polite">กด “เริ่มบันทึก” แล้วอนุญาตให้เว็บเข้าถึงตำแหน่ง GPS</p>
+            <p id="routeRecorderMessage" class="mb-3 text-sm text-gray-300" aria-live="polite">เลือกการ์ดเพื่อดูเส้นทาง หรือใช้ Geo Tracker แล้วนำเข้าไฟล์</p>
             <div id="routeRecorderMap" class="h-[55vh] min-h-[360px] w-full overflow-hidden rounded-xl border border-gray-700"></div>
-            <p class="mt-3 text-xs text-amber-300">คำเตือน: GPS อาจคลาดเคลื่อน ควรตรวจสอบเส้นทางจริงก่อนนำไปใช้ภาคสนาม และควรเปิดหน้าจอค้างไว้ระหว่างบันทึก</p>
+            <p class="mt-3 text-xs text-amber-300">กรอบแผนที่จะแสดงเส้นทางจริงจากการ์ดที่เลือก ไม่ใช่เส้นทางที่ Google Maps คำนวณใหม่</p>
         </section>
 
         <!-- Filter Buttons -->
@@ -1376,6 +1399,14 @@
             const clearRouteBtn = document.getElementById('clearRouteBtn');
             const downloadRouteGeoJsonBtn = document.getElementById('downloadRouteGeoJsonBtn');
             const downloadRouteKmlBtn = document.getElementById('downloadRouteKmlBtn');
+            const geoTrackerInstalledBtn = document.getElementById('geoTrackerInstalledBtn');
+            const geoTrackerDownloadBtn = document.getElementById('geoTrackerDownloadBtn');
+            const geoTrackerMessage = document.getElementById('geoTrackerMessage');
+            const routeImportFileInput = document.getElementById('routeImportFileInput');
+            const routeImportFileBtn = document.getElementById('routeImportFileBtn');
+            const routeImportMessage = document.getElementById('routeImportMessage');
+            const routeLibraryCards = document.getElementById('routeLibraryCards');
+            const routeLibrarySummary = document.getElementById('routeLibrarySummary');
             const lineCatalogSearch = document.getElementById('lineCatalogSearch');
             const lineCatalogUnitFilter = document.getElementById('lineCatalogUnitFilter');
             const lineCatalogVoltageFilter = document.getElementById('lineCatalogVoltageFilter');
@@ -3572,9 +3603,38 @@
             };
             const finishRouteRecording = () => { stopRouteWatch(); routeIsRecording = false; routeIsPaused = false; routeRecorderMessage.textContent = routePoints.length >= 2 ? 'บันทึกเส้นทางเสร็จแล้ว สามารถดาวน์โหลดไฟล์ได้' : 'จบการบันทึกแล้ว แต่มีจุด GPS น้อยเกินไป'; startRouteBtn.disabled = false; pauseRouteBtn.disabled = true; stopRouteBtn.disabled = true; updateRouteRecorderUi(); };
             const routeMetadata = () => ({ name: routeNameInput.value.trim() || 'เส้นทางภาคสนาม', poleNumber: routePoleInput.value.trim(), difficulty: routeDifficultyInput.value, recordedAt: routePoints[0]?.timestamp || new Date().toISOString(), finishedAt: new Date().toISOString(), pointCount: routePoints.length, distanceMeters: Math.round(routeTotalMeters()) });
+            const escapeXml = value => String(value ?? '').replace(/[<>&'\"]/g, character => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '\"': '&quot;' }[character]));
+            const routeLibraryStorageKey = 'egat_route_library_preview_v1';
+            let routeLibrary = [];
+            const readRouteLibrary = () => { try { const saved = JSON.parse(localStorage.getItem(routeLibraryStorageKey) || '[]'); routeLibrary = Array.isArray(saved) ? saved : []; } catch (error) { routeLibrary = []; } };
+            const writeRouteLibrary = () => { try { localStorage.setItem(routeLibraryStorageKey, JSON.stringify(routeLibrary)); } catch (error) { console.warn('บันทึกรายการเส้นทางในเครื่องไม่สำเร็จ', error); } };
+            const routeCoordinatesFromText = (text, extension) => {
+                if (extension === 'geojson' || extension === 'json') {
+                    const json = JSON.parse(text); const features = json.type === 'FeatureCollection' ? json.features : [json]; const coordinates = [];
+                    features.forEach(feature => { const geometry = feature.geometry || feature; if (geometry.type === 'LineString') geometry.coordinates.forEach(point => coordinates.push({ lat: Number(point[1]), lng: Number(point[0]) })); if (geometry.type === 'MultiLineString') geometry.coordinates.flat().forEach(point => coordinates.push({ lat: Number(point[1]), lng: Number(point[0]) })); });
+                    return coordinates.filter(point => Number.isFinite(point.lat) && Number.isFinite(point.lng));
+                }
+                if (extension === 'gpx') return [...text.matchAll(/<trkpt[^>]*lat=["']([^"']+)["'][^>]*lon=["']([^"']+)["'][^>]*>/gi)].map(match => ({ lat: Number(match[1]), lng: Number(match[2]) })).filter(point => Number.isFinite(point.lat) && Number.isFinite(point.lng));
+                return [...text.matchAll(/<coordinates[^>]*>([\s\S]*?)<\/coordinates>/gi)].flatMap(match => match[1].trim().split(/\s+/).map(value => { const [lng, lat] = value.split(',').map(Number); return { lat, lng }; })).filter(point => Number.isFinite(point.lat) && Number.isFinite(point.lng));
+            };
+            const showLibraryRoute = item => {
+                if (!item?.points?.length) return;
+                routePoints = item.points.map(point => ({ ...point, accuracy: point.accuracy || 0, timestamp: point.timestamp || new Date().toISOString() }));
+                initRouteRecorderMap(); routeRecorderPolyline.setLatLngs(routePoints.map(point => [point.lat, point.lng])); routeRecorderMarker?.remove(); const last = routePoints[routePoints.length - 1]; routeRecorderMarker = L.circleMarker([last.lat, last.lng], { radius: 8, color: '#22d3ee', fillColor: '#06b6d4', fillOpacity: 1 }).addTo(routeRecorderMap); routeRecorderMap.fitBounds(routeRecorderPolyline.getBounds(), { padding: [20, 20] }); routeNameInput.value = item.lineName || ''; routePoleInput.value = item.poleLabel || ''; routeDifficultyInput.value = item.difficulty || ''; routeRecorderMessage.textContent = `กำลังแสดงเส้นทางจริง: ${item.lineName}`; updateRouteRecorderUi();
+            };
+            const renderRouteLibrary = () => {
+                if (!routeLibraryCards) return; routeLibrarySummary.textContent = routeLibrary.length ? `${routeLibrary.length} รายการ` : 'ยังไม่มีรายการ'; routeLibraryCards.innerHTML = routeLibrary.length ? routeLibrary.map((item, index) => `<article class="rounded-xl border border-gray-600 bg-gray-700 p-4"><h5 class="font-bold text-orange-200">${escapeXml(item.lineName || 'ไม่ระบุชื่อแนวสาย')}</h5><p class="mt-1 text-sm text-cyan-200">เสาต้นที่ ${escapeXml(item.poleLabel || 'ยังไม่ระบุ')}</p><p class="mt-1 text-xs text-gray-300">ไฟล์: ${escapeXml(item.fileName || '-')} | ${item.points.length} จุด</p><button type="button" data-route-library-index="${index}" class="mt-3 rounded-lg bg-cyan-600 px-3 py-2 text-sm font-bold text-white hover:bg-cyan-700">ดูเส้นทางในแผนที่</button></article>`).join('') : '<p class="rounded-xl border border-dashed border-gray-600 p-6 text-center text-gray-400 md:col-span-2">ยังไม่มีข้อมูลเส้นทางจากแอดมิน</p>'; };
+            const importRouteFile = async file => {
+                try { const extension = file.name.toLowerCase().split('.').pop(); let text; if (extension === 'kmz') { const zip = await JSZip.loadAsync(await file.arrayBuffer()); const entry = Object.values(zip.files).find(item => item.name.toLowerCase().endsWith('.kml')); if (!entry) throw new Error('ไม่พบไฟล์ KML ใน KMZ'); text = await entry.async('text'); } else text = await file.text(); const points = routeCoordinatesFromText(text, extension); if (points.length < 2) throw new Error('ไม่พบเส้นทางอย่างน้อย 2 จุด'); const item = { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, lineName: file.name.replace(/\.(kml|kmz|gpx|geojson|json)$/i, ''), poleLabel: 'ยังไม่ระบุ', fileName: file.name, difficulty: '', points }; routeLibrary.unshift(item); writeRouteLibrary(); renderRouteLibrary(); showLibraryRoute(item); routeImportMessage.textContent = `นำเข้า ${file.name} สำเร็จ ${points.length} จุด`; } catch (error) { routeImportMessage.textContent = `นำเข้าไฟล์ไม่สำเร็จ: ${error.message}`; } };
+            readRouteLibrary();
+            renderRouteLibrary();
+            routeLibraryCards?.addEventListener('click', event => { const button = event.target.closest('[data-route-library-index]'); if (button) showLibraryRoute(routeLibrary[Number(button.dataset.routeLibraryIndex)]); });
+            routeImportFileBtn?.addEventListener('click', () => routeImportFileInput?.click());
+            routeImportFileInput?.addEventListener('change', event => { const file = event.target.files?.[0]; if (file) importRouteFile(file); event.target.value = ''; });
+            geoTrackerInstalledBtn?.addEventListener('click', () => { geoTrackerMessage.textContent = 'กำลังเปิด Geo Tracker หากไม่เปิด ให้แตะปุ่มอีกครั้งหรือเปิดแอปด้วยตนเอง'; window.location.href = 'geotracker://'; setTimeout(() => { if (document.visibilityState === 'visible') geoTrackerMessage.textContent = 'ไม่พบแอป Geo Tracker ในเครื่อง กรุณาใช้ปุ่มดาวน์โหลด'; }, 1200); });
+            geoTrackerDownloadBtn?.addEventListener('click', () => { geoTrackerMessage.textContent = 'เลือกดาวน์โหลด Geo Tracker สำหรับอุปกรณ์ของคุณ'; window.open('https://geo-tracker.org/en/', '_blank', 'noopener'); });
             const downloadRouteFile = (content, filename, type) => { const blob = new Blob([content], { type }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
             const exportRouteGeoJson = () => { const metadata = routeMetadata(); const geojson = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: metadata, geometry: { type: 'LineString', coordinates: routePoints.map(point => [point.lng, point.lat]) } }] }; downloadRouteFile(JSON.stringify(geojson, null, 2), `${metadata.name.replace(/[^\wก-๙-]+/g, '_')}.geojson`, 'application/geo+json;charset=utf-8'); };
-            const escapeXml = value => String(value ?? '').replace(/[<>&'\"]/g, character => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '\"': '&quot;' }[character]));
             const exportRouteKml = () => { const metadata = routeMetadata(); const coordinates = routePoints.map(point => `${point.lng},${point.lat},0`).join(' '); const kml = `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${escapeXml(metadata.name)}</name><description>เสา: ${escapeXml(metadata.poleNumber)} | ระดับความยาก: ${escapeXml(metadata.difficulty)} | ระยะทาง: ${metadata.distanceMeters} เมตร</description><Placemark><name>${escapeXml(metadata.name)}</name><LineString><tessellate>1</tessellate><coordinates>${coordinates}</coordinates></LineString></Placemark></Document></kml>`; downloadRouteFile(kml, `${metadata.name.replace(/[^\wก-๙-]+/g, '_')}.kml`, 'application/vnd.google-earth.kml+xml;charset=utf-8'); };
             const clearRouteData = () => { finishRouteRecording(); routePoints = []; localStorage.removeItem(routeStorageKey); routeRecorderPolyline?.setLatLngs([]); routeRecorderMarker?.remove(); routeRecorderMarker = null; routeAccuracy.textContent = 'ยังไม่มีข้อมูล'; routeRecorderMessage.textContent = 'ล้างข้อมูลแล้ว กด “เริ่มบันทึก” เพื่อเริ่มใหม่'; updateRouteRecorderUi(); };
             window.addEventListener('offline', () => { if (routeRecorderSection && !routeRecorderSection.classList.contains('hidden')) routeRecorderMessage.textContent = 'ไม่มีอินเทอร์เน็ต: ระบบจะเก็บจุด GPS ไว้ในเครื่องต่อไป'; });
