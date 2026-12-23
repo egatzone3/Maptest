@@ -3653,8 +3653,8 @@
             const finishRouteRecording = () => { stopRouteWatch(); routeIsRecording = false; routeIsPaused = false; routeRecorderMessage.textContent = routePoints.length >= 2 ? 'บันทึกเส้นทางเสร็จแล้ว สามารถดาวน์โหลดไฟล์ได้' : 'จบการบันทึกแล้ว แต่มีจุด GPS น้อยเกินไป'; startRouteBtn.disabled = false; pauseRouteBtn.disabled = true; stopRouteBtn.disabled = true; updateRouteRecorderUi(); };
             const routeMetadata = () => ({ name: routeNameInput.value.trim() || 'เส้นทางภาคสนาม', poleNumber: routePoleInput.value.trim(), difficulty: routeDifficultyInput.value, recordedAt: routePoints[0]?.timestamp || new Date().toISOString(), finishedAt: new Date().toISOString(), pointCount: routePoints.length, distanceMeters: Math.round(routeTotalMeters()) });
             const resetFieldRouteForm = () => { adminFieldRouteForm?.reset(); fieldRouteIdInput.value = ''; fieldRouteStatusInput.value = 'draft'; adminFieldRouteMessage.textContent = ''; };
-            const routeDriveUploadUrl = 'ใส่_WEB_APP_URL_ของ_RouteDriveUpload_gs_ที่นี่';
-            const routeDriveUploadToken = 'เปลี่ยนเป็นรหัสลับสำหรับอัปโหลดเส้นทาง';
+            const routeDriveUploadUrl = 'https://script.google.com/macros/s/AKfycby447YImVNsczm5uwtuTzLqirSIMt5Hyt6MZIhkZhQCL8lg2MrJeAw-nsyYdeGfBc5v/exec';
+            const routeDriveUploadToken = '00594521';
             const uploadFieldRouteFile = async () => {
                 const file = fieldRouteFileInput?.files?.[0];
                 if (!file) { fieldRouteUploadStatus.textContent = 'กรุณาเลือกไฟล์ก่อนอัปโหลด'; return; }
