@@ -555,7 +555,7 @@
                 <button type="button" id="downloadRouteKmlBtn" disabled class="rounded-lg bg-indigo-600 px-4 py-2 font-bold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">ดาวน์โหลด KML</button>
             </div>
             <p id="routeRecorderMessage" class="mb-3 text-sm text-gray-300" aria-live="polite">เลือกการ์ดเพื่อดูเส้นทาง หรือใช้ Geo Tracker แล้วนำเข้าไฟล์</p>
-            <div id="routeRecorderMap" class="h-[55vh] min-h-[360px] w-full overflow-hidden rounded-xl border border-gray-700"></div>
+            <div id="routeRecorderMap" class="relative h-[55vh] min-h-[360px] w-full overflow-hidden rounded-xl border border-gray-700" style="width:100%;"></div>
             <p class="mt-3 text-xs text-amber-300">กรอบแผนที่จะแสดงเส้นทางจริงจากการ์ดที่เลือก ไม่ใช่เส้นทางที่ Google Maps คำนวณใหม่</p>
         </section>
 
@@ -1591,7 +1591,7 @@
                 if (showRoute) {
                     routeRecorderBtn.innerHTML = currentLanguage === 'en' ? 'Back to Home' : 'กลับหน้าหลัก';
                     initRouteRecorderMap();
-                    setTimeout(() => routeRecorderMap?.invalidateSize(), 120);
+                    [120, 350, 800].forEach(delay => setTimeout(() => routeRecorderMap?.invalidateSize(true), delay));
                     window.recordUsageHistory?.('route', 'โปรแกรมบันทึกเส้นทางภาคสนาม', 'เปิดโปรแกรมบันทึกเส้นทาง');
                 } else {
                     routeRecorderBtn.innerHTML = '<span>บันทึกเส้นทางภาคสนาม</span>';
@@ -3723,7 +3723,7 @@
                 }
                 if (!item.points?.length) { routeRecorderMessage.textContent = 'การ์ดนี้ยังไม่มีข้อมูลจุดเส้นทางสำหรับแสดงบนแผนที่'; return; }
                 routePoints = item.points.map(point => ({ ...point, accuracy: point.accuracy || 0, timestamp: point.timestamp || new Date().toISOString() }));
-                initRouteRecorderMap(); routeRecorderPolyline.setLatLngs(routePoints.map(point => [point.lat, point.lng])); routeRecorderMarker?.remove(); const last = routePoints[routePoints.length - 1]; routeRecorderMarker = L.circleMarker([last.lat, last.lng], { radius: 8, color: '#22d3ee', fillColor: '#06b6d4', fillOpacity: 1 }).addTo(routeRecorderMap); routeRecorderMap.fitBounds(routeRecorderPolyline.getBounds(), { padding: [20, 20] }); routeNameInput.value = item.lineName || ''; routePoleInput.value = item.poleLabel || ''; routeDifficultyInput.value = item.difficulty || ''; routeRecorderMessage.textContent = `กำลังแสดงเส้นทางจริง: ${item.lineName}`; updateRouteRecorderUi();
+                initRouteRecorderMap(); routeRecorderPolyline.setLatLngs(routePoints.map(point => [point.lat, point.lng])); routeRecorderMarker?.remove(); const last = routePoints[routePoints.length - 1]; routeRecorderMarker = L.circleMarker([last.lat, last.lng], { radius: 8, color: '#22d3ee', fillColor: '#06b6d4', fillOpacity: 1 }).addTo(routeRecorderMap); routeRecorderMap.fitBounds(routeRecorderPolyline.getBounds(), { padding: [30, 30], maxZoom: 18 }); [100, 400, 800].forEach(delay => setTimeout(() => routeRecorderMap?.invalidateSize(true), delay)); routeNameInput.value = item.lineName || ''; routePoleInput.value = item.poleLabel || ''; routeDifficultyInput.value = item.difficulty || ''; routeRecorderMessage.textContent = `กำลังแสดงเส้นทางจริง: ${item.lineName}`; updateRouteRecorderUi();
             };
             const renderRouteLibrary = () => {
                 if (routeLibraryCards) { routeLibrarySummary.textContent = routeLibrary.length ? `${routeLibrary.length} รายการ` : 'ยังไม่มีรายการ'; routeLibraryCards.innerHTML = routeLibrary.length ? routeLibrary.map((item, index) => `<article class="rounded-xl border border-orange-500/30 bg-gray-700 p-4"><h5 class="font-bold text-orange-200">${escapeXml(item.lineName || 'ไม่ระบุชื่อแนวสาย')}</h5><p class="mt-1 text-sm text-cyan-200">เสาต้นที่ ${escapeXml(item.poleLabel || 'ยังไม่ระบุ')}</p><p class="mt-1 text-xs text-gray-300">ไฟล์: ${escapeXml(item.fileName || item.fileType || '-')} | ${(item.points || []).length || 'รอโหลด'} จุด</p><button type="button" data-route-library-index="${index}" class="mt-3 rounded-lg bg-orange-600 px-3 py-2 text-sm font-bold text-white hover:bg-orange-700">ดูเส้นทางในแผนที่</button></article>`).join('') : '<p class="rounded-xl border border-dashed border-gray-600 p-6 text-center text-gray-400 md:col-span-2">ยังไม่มีข้อมูลเส้นทางที่แอดมินเผยแพร่</p>'; }
