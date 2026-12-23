@@ -535,11 +535,13 @@
                 <p class="mb-3 text-xs text-gray-400">ข้อมูลส่วนนี้เป็นไฟล์ที่เลือกนำเข้าในเบราว์เซอร์เครื่องนี้ ยังไม่ใช่ข้อมูลที่แอดมินเผยแพร่</p>
                 <div id="importedRouteCards" class="grid grid-cols-1 gap-3 md:grid-cols-2"></div>
             </div>
-            <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+            <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-6">
                 <div class="rounded-lg bg-gray-700 p-3"><p class="text-xs text-gray-400">สถานะ</p><p id="routeRecorderStatus" class="font-bold text-yellow-300">ยังไม่เริ่มบันทึก</p></div>
                 <div class="rounded-lg bg-gray-700 p-3"><p class="text-xs text-gray-400">จุด GPS</p><p id="routePointCount" class="font-bold text-cyan-300">0</p></div>
                 <div class="rounded-lg bg-gray-700 p-3"><p class="text-xs text-gray-400">ระยะทาง</p><p id="routeDistance" class="font-bold text-green-300">0 ม.</p></div>
                 <div class="rounded-lg bg-gray-700 p-3"><p class="text-xs text-gray-400">ความแม่นยำล่าสุด</p><p id="routeAccuracy" class="font-bold text-violet-300">ยังไม่มีข้อมูล</p></div>
+                <div class="rounded-lg bg-gray-700 p-3"><p class="text-xs text-gray-400">แหล่งข้อมูล</p><p id="routeSource" class="font-bold text-orange-300">ยังไม่มีข้อมูล</p></div>
+                <div class="rounded-lg bg-gray-700 p-3"><p class="text-xs text-gray-400">ช่วงเวลา</p><p id="routeTrackTime" class="font-bold text-blue-300">ยังไม่มีข้อมูล</p></div>
             </div>
             <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
                 <input id="routeNameInput" type="text" placeholder="ชื่อเส้นทาง เช่น ทางเดินเข้าเสา 025" class="rounded-lg border border-gray-600 bg-gray-700 px-3 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500">
@@ -1433,6 +1435,8 @@
             const routePointCount = document.getElementById('routePointCount');
             const routeDistance = document.getElementById('routeDistance');
             const routeAccuracy = document.getElementById('routeAccuracy');
+            const routeSource = document.getElementById('routeSource');
+            const routeTrackTime = document.getElementById('routeTrackTime');
             const routeRecorderMessage = document.getElementById('routeRecorderMessage');
             const routeNameInput = document.getElementById('routeNameInput');
             const routePoleInput = document.getElementById('routePoleInput');
@@ -3622,10 +3626,20 @@
                 return radius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
             };
             const routeTotalMeters = () => routePoints.slice(1).reduce((sum, point, index) => sum + routeHaversineMeters(routePoints[index], point), 0);
+            let routeDataSource = '';
+            const routeTimeText = () => {
+                const times = routePoints.map(point => point.timestamp).filter(Boolean).map(value => new Date(value)).filter(value => !Number.isNaN(value.getTime()));
+                if (!times.length || routeDataSource.includes('ไฟล์')) return 'จากไฟล์ GPS';
+                const first = times[0].toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
+                const last = times[times.length - 1].toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
+                return first === last ? first : `${first} - ${last}`;
+            };
             const updateRouteRecorderUi = () => {
                 const meters = routeTotalMeters();
                 routePointCount.textContent = String(routePoints.length);
                 routeDistance.textContent = meters >= 1000 ? `${(meters / 1000).toFixed(2)} กม.` : `${Math.round(meters)} ม.`;
+                routeSource.textContent = routeDataSource || (routePoints.length ? 'GPS จากเว็บ' : 'ยังไม่มีข้อมูล');
+                routeTrackTime.textContent = routePoints.length ? routeTimeText() : 'ยังไม่มีข้อมูล';
                 downloadRouteGeoJsonBtn.disabled = routePoints.length < 2;
                 downloadRouteKmlBtn.disabled = routePoints.length < 2;
                 pauseRouteBtn.textContent = routeIsPaused ? 'บันทึกต่อ' : 'หยุดชั่วคราว';
@@ -3665,6 +3679,7 @@
             const startRouteRecording = () => {
                 if (!navigator.geolocation) { routeRecorderMessage.textContent = 'อุปกรณ์หรือเบราว์เซอร์นี้ไม่รองรับการระบุตำแหน่ง GPS'; return; }
                 initRouteRecorderMap();
+                routeDataSource = 'GPS จากเว็บ';
                 routeIsRecording = true; routeIsPaused = false; stopRouteWatch();
                 routeRecorderMessage.textContent = navigator.onLine ? 'กำลังรอสัญญาณ GPS โปรดเปิดหน้าจอค้างไว้ระหว่างบันทึก' : 'โหมดออฟไลน์: กำลังบันทึกจุด GPS ลงในเครื่อง';
                 routeWatchId = navigator.geolocation.watchPosition(handleRoutePosition, error => {
@@ -3734,7 +3749,8 @@
                     try { routeRecorderMessage.textContent = 'กำลังโหลดไฟล์เส้นทาง...'; const text = await loadRouteText(item); item.points = routeCoordinatesFromText(text, (item.fileType || item.fileUrl).toLowerCase().replace(/[^a-z]/g, '')); if (item.points.length < 2) throw new Error('ไฟล์โหลดได้ แต่ไม่พบพิกัดเส้นทางอย่างน้อย 2 จุด'); } catch (error) { routeRecorderMessage.textContent = `โหลดเส้นทางไม่สำเร็จ: ${error.message}`; return; }
                 }
                 if (!item.points?.length) { routeRecorderMessage.textContent = 'การ์ดนี้ยังไม่มีข้อมูลจุดเส้นทางสำหรับแสดงบนแผนที่'; return; }
-                routePoints = item.points.map(point => ({ ...point, accuracy: point.accuracy || 0, timestamp: point.timestamp || new Date().toISOString() }));
+                routeDataSource = `ไฟล์ ${String(item.fileType || item.fileName || 'GPS').toUpperCase()}`;
+                routePoints = item.points.map(point => ({ ...point, accuracy: point.accuracy || 0, timestamp: point.timestamp || '' }));
                 initRouteRecorderMap(); routeRecorderPolyline.setLatLngs(routePoints.map(point => [point.lat, point.lng])); routeStartMarker?.remove(); routeEndMarker?.remove(); routeRecorderMarker?.remove(); const first = routePoints[0]; const last = routePoints[routePoints.length - 1]; routeStartMarker = L.circleMarker([first.lat, first.lng], { radius: 10, color: '#166534', fillColor: '#22c55e', fillOpacity: 1, weight: 3 }).bindTooltip('จุดเริ่มต้น', { permanent: true, direction: 'top' }).addTo(routeRecorderMap); routeEndMarker = L.circleMarker([last.lat, last.lng], { radius: 10, color: '#991b1b', fillColor: '#ef4444', fillOpacity: 1, weight: 3 }).bindTooltip('จุดสิ้นสุด', { permanent: true, direction: 'top' }).addTo(routeRecorderMap); routeRecorderMarker = L.circleMarker([last.lat, last.lng], { radius: 6, color: '#ffffff', fillColor: '#f59e0b', fillOpacity: 1, weight: 2 }).addTo(routeRecorderMap); routeRecorderMap.fitBounds(routeRecorderPolyline.getBounds(), { padding: [45, 45], maxZoom: 18 }); [100, 400, 800].forEach(delay => setTimeout(() => routeRecorderMap?.invalidateSize(true), delay)); routeNameInput.value = item.lineName || ''; routePoleInput.value = item.poleLabel || ''; routeDifficultyInput.value = item.difficulty || ''; routeRecorderMessage.textContent = `กำลังแสดงเส้นทางจริง: ${item.lineName}`; updateRouteRecorderUi();
             };
             const renderRouteLibrary = () => {
@@ -3754,7 +3770,7 @@
             const downloadRouteFile = (content, filename, type) => { const blob = new Blob([content], { type }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
             const exportRouteGeoJson = () => { const metadata = routeMetadata(); const geojson = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: metadata, geometry: { type: 'LineString', coordinates: routePoints.map(point => [point.lng, point.lat]) } }] }; downloadRouteFile(JSON.stringify(geojson, null, 2), `${metadata.name.replace(/[^\wก-๙-]+/g, '_')}.geojson`, 'application/geo+json;charset=utf-8'); };
             const exportRouteKml = () => { const metadata = routeMetadata(); const coordinates = routePoints.map(point => `${point.lng},${point.lat},0`).join(' '); const kml = `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${escapeXml(metadata.name)}</name><description>เสา: ${escapeXml(metadata.poleNumber)} | ระดับความยาก: ${escapeXml(metadata.difficulty)} | ระยะทาง: ${metadata.distanceMeters} เมตร</description><Placemark><name>${escapeXml(metadata.name)}</name><LineString><tessellate>1</tessellate><coordinates>${coordinates}</coordinates></LineString></Placemark></Document></kml>`; downloadRouteFile(kml, `${metadata.name.replace(/[^\wก-๙-]+/g, '_')}.kml`, 'application/vnd.google-earth.kml+xml;charset=utf-8'); };
-            const clearRouteData = () => { finishRouteRecording(); routePoints = []; localStorage.removeItem(routeStorageKey); routeRecorderPolyline?.setLatLngs([]); routeRecorderMarker?.remove(); routeRecorderMarker = null; routeAccuracy.textContent = 'ยังไม่มีข้อมูล'; routeRecorderMessage.textContent = 'ล้างข้อมูลแล้ว กด “เริ่มบันทึก” เพื่อเริ่มใหม่'; updateRouteRecorderUi(); };
+            const clearRouteData = () => { finishRouteRecording(); routePoints = []; routeDataSource = ''; localStorage.removeItem(routeStorageKey); routeRecorderPolyline?.setLatLngs([]); routeRecorderMarker?.remove(); routeStartMarker?.remove(); routeEndMarker?.remove(); routeRecorderMarker = null; routeStartMarker = null; routeEndMarker = null; routeAccuracy.textContent = 'ยังไม่มีข้อมูล'; routeRecorderMessage.textContent = 'ล้างข้อมูลแล้ว กด “เริ่มบันทึก” เพื่อเริ่มใหม่'; updateRouteRecorderUi(); };
             window.addEventListener('offline', () => { if (routeRecorderSection && !routeRecorderSection.classList.contains('hidden')) routeRecorderMessage.textContent = 'ไม่มีอินเทอร์เน็ต: ระบบจะเก็บจุด GPS ไว้ในเครื่องต่อไป'; });
             window.addEventListener('online', () => { if (routeRecorderSection && !routeRecorderSection.classList.contains('hidden') && routeIsRecording) routeRecorderMessage.textContent = 'กลับมาออนไลน์แล้ว แต่ยังบันทึกเส้นทาง GPS จริงต่อเนื่อง'; });
             routeNameInput?.addEventListener('input', saveRouteDraft);
