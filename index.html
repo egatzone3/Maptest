@@ -10,6 +10,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+    <link href="https://api.mapbox.com/mapbox-gl-js/v3.17.0/mapbox-gl.css" rel="stylesheet">
+    <script src="https://api.mapbox.com/mapbox-gl-js/v3.17.0/mapbox-gl.js"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIINfQ3U8GpB5H9xX4h5GgQF1W5V0Q8p1M=" crossorigin="">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <link rel="manifest" href="./manifest.json">
@@ -555,9 +557,9 @@
             </div>
             <p id="routeRecorderMessage" class="mb-3 text-sm text-gray-300" aria-live="polite">เลือกการ์ดเพื่อดูเส้นทาง หรือใช้ Geo Tracker แล้วนำเข้าไฟล์</p>
             <p id="routeGuidanceMessage" class="mb-3 rounded-lg border border-emerald-500/30 bg-emerald-950/30 px-3 py-2 text-sm text-emerald-200" aria-live="polite">โหมดนำทางจะยึดเส้นทางจากไฟล์เดิม ไม่คำนวณเส้นทางใหม่</p>
-            <div class="mb-2 flex items-center justify-between gap-3"><h4 class="text-lg font-bold text-orange-200">Google Maps ของเส้นทางที่เลือก</h4><span class="text-xs text-gray-400">ทดลองแสดงตำแหน่งจากข้อมูลที่เลือก</span></div>
-            <div id="routeRecorderGoogleMapFrame" class="mb-6 overflow-hidden rounded-xl border border-orange-500/40 bg-white shadow-xl">
-                <iframe id="routeRecorderGoogleMapIframe" src="https://www.google.com/maps?q=6.996768,100.435016&amp;z=17&amp;output=embed" title="Google Maps เส้นทางภาคสนาม" class="h-[75vh] min-h-[520px] w-full" style="border:0;" loading="lazy" allowfullscreen></iframe>
+            <div class="mb-2 flex items-center justify-between gap-3"><h4 class="text-lg font-bold text-orange-200">Mapbox — เส้นทางที่เลือก</h4><span class="text-xs text-gray-400">วาดตามจุด GPS จาก Geo Tracker โดยตรง</span></div>
+            <div id="routeRecorderMapboxFrame" class="mb-6 overflow-hidden rounded-xl border border-orange-500/40 bg-gray-800 shadow-xl">
+                <div id="routeRecorderMapbox" class="h-[75vh] min-h-[520px] w-full" aria-label="Mapbox แสดงเส้นทางภาคสนาม"></div>
             </div>
             <div id="routeRecorderMap" class="hidden" aria-hidden="true"></div>
             <div class="mb-2 flex items-center justify-between gap-3"><h4 class="text-lg font-bold text-blue-200">แผนที่รวม Google My Maps</h4><span class="text-xs text-gray-400">แสดงเส้นทางทั้งหมดที่แอดมินเพิ่มไว้</span></div>
@@ -1431,7 +1433,7 @@
             const routeRecorderSection = document.getElementById('routeRecorderSection');
             const closeRouteRecorderBtn = document.getElementById('closeRouteRecorderBtn');
             const routeRecorderMapEl = document.getElementById('routeRecorderMap');
-            const routeRecorderGoogleMapIframe = document.getElementById('routeRecorderGoogleMapIframe');
+            const routeRecorderMapboxEl = document.getElementById('routeRecorderMapbox');
             const routeRecorderMyMapsFrame = document.getElementById('routeRecorderMyMapsFrame');
             const routeRecorderMyMapsIframe = document.getElementById('routeRecorderMyMapsIframe');
             const routeRecorderStatus = document.getElementById('routeRecorderStatus');
@@ -3765,6 +3767,42 @@
             const escapeXml = value => String(value ?? '').replace(/[<>&'\"]/g, character => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '\"': '&quot;' }[character]));
             const routeLibraryStorageKey = 'egat_route_library_preview_v1';
             const googleMyMapsViewerUrl = 'https://www.google.com/maps/d/viewer?mid=1DOPreRuJjNF_F-OyWc82q4sLdmLwY68';
+            // ใส่ Mapbox Public Access Token ของผู้ใช้ที่นี่ (ขึ้นต้นด้วย pk.)
+            const mapboxAccessToken = 'pk.eyJ1IjoiZWdhdC16b25lMyIsImEiOiJjbXkxMGdnZTEwODl0MnltdjdjZzR1ZTM1In0.RRMK9R6Sx8SP0d1cyW6blQ';
+            let mapboxRouteMap = null;
+            let mapboxRouteMapLoaded = false;
+            const drawMapboxRoute = points => {
+                if (!mapboxRouteMap || !mapboxRouteMapLoaded || !points?.length) return;
+                const coordinates = points.map(point => [Number(point.lng), Number(point.lat)]).filter(point => Number.isFinite(point[0]) && Number.isFinite(point[1]));
+                if (coordinates.length < 2) return;
+                const routeGeoJson = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } };
+                const pointGeoJson = { type: 'FeatureCollection', features: [
+                    { type: 'Feature', properties: { label: 'จุดเริ่มต้น' }, geometry: { type: 'Point', coordinates: coordinates[0] } },
+                    { type: 'Feature', properties: { label: 'จุดสิ้นสุด' }, geometry: { type: 'Point', coordinates: coordinates[coordinates.length - 1] } }
+                ] };
+                const routeSource = mapboxRouteMap.getSource('egat-selected-route');
+                const pointSource = mapboxRouteMap.getSource('egat-route-points');
+                if (routeSource) routeSource.setData(routeGeoJson); else mapboxRouteMap.addSource('egat-selected-route', { type: 'geojson', data: routeGeoJson });
+                if (pointSource) pointSource.setData(pointGeoJson); else mapboxRouteMap.addSource('egat-route-points', { type: 'geojson', data: pointGeoJson });
+                if (!mapboxRouteMap.getLayer('egat-selected-route-line')) mapboxRouteMap.addLayer({ id: 'egat-selected-route-line', type: 'line', source: 'egat-selected-route', paint: { 'line-color': '#f97316', 'line-width': 6, 'line-opacity': 0.92 } });
+                if (!mapboxRouteMap.getLayer('egat-route-points-circle')) mapboxRouteMap.addLayer({ id: 'egat-route-points-circle', type: 'circle', source: 'egat-route-points', paint: { 'circle-radius': 8, 'circle-color': ['match', ['get', 'label'], 'จุดเริ่มต้น', '#22c55e', '#ef4444'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
+                const bounds = coordinates.reduce((result, coordinate) => result.extend(coordinate), new mapboxgl.LngLatBounds(coordinates[0], coordinates[0]));
+                mapboxRouteMap.fitBounds(bounds, { padding: 55, maxZoom: 16, duration: 0 });
+                [100, 400, 800].forEach(delay => setTimeout(() => mapboxRouteMap?.resize(), delay));
+            };
+            const initMapboxRouteMap = () => {
+                if (mapboxRouteMap) { mapboxRouteMap.resize(); return mapboxRouteMap; }
+                if (!routeRecorderMapboxEl || !window.mapboxgl) return null;
+                if (!mapboxAccessToken || mapboxAccessToken.includes('YOUR_MAPBOX')) {
+                    routeRecorderMapboxEl.innerHTML = '<div class="flex h-full items-center justify-center p-6 text-center text-amber-200">กรุณาใส่ Mapbox Public Access Token ในตัวแปร mapboxAccessToken ก่อนใช้งาน</div>';
+                    return null;
+                }
+                mapboxgl.accessToken = mapboxAccessToken;
+                mapboxRouteMap = new mapboxgl.Map({ container: routeRecorderMapboxEl, style: 'mapbox://styles/mapbox/streets-v12', center: [100.435016, 6.996768], zoom: 12, attributionControl: true });
+                mapboxRouteMap.addControl(new mapboxgl.NavigationControl(), 'top-right');
+                mapboxRouteMap.on('load', () => { mapboxRouteMapLoaded = true; if (routePoints?.length) drawMapboxRoute(routePoints); });
+                return mapboxRouteMap;
+            };
             let routeLibrary = [];
             let importedRouteLibrary = [];
             const readRouteLibrary = () => { try { const saved = JSON.parse(localStorage.getItem(routeLibraryStorageKey) || '[]'); importedRouteLibrary = Array.isArray(saved) ? saved : []; } catch (error) { importedRouteLibrary = []; } };
@@ -3795,14 +3833,13 @@
                     try { routeRecorderMessage.textContent = 'กำลังโหลดไฟล์เส้นทาง...'; const text = await loadRouteText(item); item.points = routeCoordinatesFromText(text, (item.fileType || item.fileUrl).toLowerCase().replace(/[^a-z]/g, '')); if (item.points.length < 2) throw new Error('ไฟล์โหลดได้ แต่ไม่พบพิกัดเส้นทางอย่างน้อย 2 จุด'); } catch (error) { routeRecorderMessage.textContent = `โหลดเส้นทางไม่สำเร็จ: ${error.message}`; return; }
                 }
                 if (!item.points?.length) { routeRecorderMessage.textContent = 'การ์ดนี้ยังไม่มีข้อมูลจุดเส้นทางสำหรับแสดงบนแผนที่'; return; }
-                routeRecorderGoogleMapIframe?.closest('#routeRecorderGoogleMapFrame')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                routeRecorderMapboxEl?.closest('#routeRecorderMapboxFrame')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 routeDataSource = `ไฟล์ ${String(item.fileType || item.fileName || 'GPS').toUpperCase()}`;
                 routePoints = item.points.map(point => ({ ...point, accuracy: point.accuracy || 0, timestamp: point.timestamp || '' }));
                 const first = routePoints[0];
-                if (routeRecorderGoogleMapIframe && Number.isFinite(first.lat) && Number.isFinite(first.lng)) {
-                    routeRecorderGoogleMapIframe.src = `https://www.google.com/maps?q=${encodeURIComponent(`${first.lat},${first.lng}`)}&z=17&output=embed`;
-                }
-                initRouteRecorderMap(); routeRecorderPolyline.setLatLngs(routePoints.map(point => [point.lat, point.lng])); routeStartMarker?.remove(); routeEndMarker?.remove(); routeRecorderMarker?.remove(); const last = routePoints[routePoints.length - 1]; routeStartMarker = L.circleMarker([first.lat, first.lng], { radius: 10, color: '#166534', fillColor: '#22c55e', fillOpacity: 1, weight: 3 }).bindTooltip('จุดเริ่มต้น', { permanent: true, direction: 'top' }).addTo(routeRecorderMap); routeEndMarker = L.circleMarker([last.lat, last.lng], { radius: 10, color: '#991b1b', fillColor: '#ef4444', fillOpacity: 1, weight: 3 }).bindTooltip('จุดสิ้นสุด', { permanent: true, direction: 'top' }).addTo(routeRecorderMap); routeRecorderMarker = L.circleMarker([last.lat, last.lng], { radius: 6, color: '#ffffff', fillColor: '#f59e0b', fillOpacity: 1, weight: 2 }).addTo(routeRecorderMap); const refreshSelectedRouteMap = () => { if (!routeRecorderMap || !routeRecorderPolyline?.getBounds().isValid()) return; routeRecorderMap.invalidateSize(true); routeRecorderMap.fitBounds(routeRecorderPolyline.getBounds(), { padding: [45, 45], maxZoom: 16, animate: false }); }; refreshSelectedRouteMap(); [100, 400, 800, 1400].forEach(delay => setTimeout(refreshSelectedRouteMap, delay)); routeNameInput.value = item.lineName || ''; routePoleInput.value = item.poleLabel || ''; routeDifficultyInput.value = item.difficulty || ''; routeRecorderMessage.textContent = `Google Maps Embed กำลังแสดงจุดเริ่มต้นของเส้นทางจริง ${item.lineName || ''} — ไม่ได้คำนวณหรือวาดเส้นทางใหม่`; updateRouteRecorderUi();
+                initMapboxRouteMap();
+                drawMapboxRoute(routePoints);
+                initRouteRecorderMap(); routeRecorderPolyline.setLatLngs(routePoints.map(point => [point.lat, point.lng])); routeStartMarker?.remove(); routeEndMarker?.remove(); routeRecorderMarker?.remove(); const last = routePoints[routePoints.length - 1]; routeStartMarker = L.circleMarker([first.lat, first.lng], { radius: 10, color: '#166534', fillColor: '#22c55e', fillOpacity: 1, weight: 3 }).bindTooltip('จุดเริ่มต้น', { permanent: true, direction: 'top' }).addTo(routeRecorderMap); routeEndMarker = L.circleMarker([last.lat, last.lng], { radius: 10, color: '#991b1b', fillColor: '#ef4444', fillOpacity: 1, weight: 3 }).bindTooltip('จุดสิ้นสุด', { permanent: true, direction: 'top' }).addTo(routeRecorderMap); routeRecorderMarker = L.circleMarker([last.lat, last.lng], { radius: 6, color: '#ffffff', fillColor: '#f59e0b', fillOpacity: 1, weight: 2 }).addTo(routeRecorderMap); const refreshSelectedRouteMap = () => { if (!routeRecorderMap || !routeRecorderPolyline?.getBounds().isValid()) return; routeRecorderMap.invalidateSize(true); routeRecorderMap.fitBounds(routeRecorderPolyline.getBounds(), { padding: [45, 45], maxZoom: 16, animate: false }); }; refreshSelectedRouteMap(); [100, 400, 800, 1400].forEach(delay => setTimeout(refreshSelectedRouteMap, delay)); routeNameInput.value = item.lineName || ''; routePoleInput.value = item.poleLabel || ''; routeDifficultyInput.value = item.difficulty || ''; routeRecorderMessage.textContent = `Mapbox กำลังแสดงเส้นทางจริงทุกจุดจาก Geo Tracker: ${item.lineName || ''} — ไม่ได้คำนวณเส้นทางใหม่`; updateRouteRecorderUi();
             };
             const renderRouteLibrary = () => {
                 if (routeLibraryCards) { routeLibrarySummary.textContent = routeLibrary.length ? `${routeLibrary.length} รายการ` : 'ยังไม่มีรายการ'; routeLibraryCards.innerHTML = routeLibrary.length ? routeLibrary.map((item, index) => `<article class="rounded-xl border border-orange-500/30 bg-gray-700 p-4"><h5 class="font-bold text-orange-200">${escapeXml(item.lineName || 'ไม่ระบุชื่อแนวสาย')}</h5><p class="mt-1 text-sm text-cyan-200">เสาต้นที่ ${escapeXml(item.poleLabel || 'ยังไม่ระบุ')}</p><p class="mt-1 text-xs text-gray-300">ไฟล์: ${escapeXml(item.fileName || item.fileType || '-')} | ${(item.points || []).length || 'รอโหลด'} จุด</p><div class="mt-3 flex flex-wrap gap-2"><button type="button" data-route-library-index="${index}" class="rounded-lg bg-orange-600 px-3 py-2 text-sm font-bold text-white hover:bg-orange-700">ดูเส้นทางในแผนที่</button><a href="${escapeXml(item.googleMyMapsUrl || googleMyMapsViewerUrl)}" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-blue-600 px-3 py-2 text-sm font-bold text-white hover:bg-blue-700">เปิด Google My Maps</a></div></article>`).join('') : '<p class="rounded-xl border border-dashed border-gray-600 p-6 text-center text-gray-400 md:col-span-2">ยังไม่มีข้อมูลเส้นทางที่แอดมินเผยแพร่</p>'; }
