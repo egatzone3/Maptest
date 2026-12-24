@@ -3852,6 +3852,10 @@
                 const userAgent = navigator.userAgent || '';
                 const isAndroid = /Android/i.test(userAgent);
                 const isApple = /iPhone|iPad|iPod/i.test(userAgent);
+                if (isApple) {
+                    geoTrackerMessage.textContent = 'บน iPhone/iPad กรุณาเปิดแอป Geo Tracker จากหน้าจอเครื่องโดยตรง แล้วกลับมาใช้ปุ่มนำเข้าไฟล์ KML, KMZ หรือ GPX ในหน้านี้ เนื่องจาก Safari ไม่รองรับลิงก์เปิดแอปนี้โดยตรง';
+                    return;
+                }
                 const appUrl = isAndroid ? 'intent://#Intent;scheme=geotracker;package=com.ilyabogdanovich.geotracker;end' : 'geotracker://';
                 geoTrackerMessage.textContent = 'กำลังเปิด Geo Tracker... หากยังไม่เปิด ให้ตรวจสอบว่าได้ติดตั้งแอปแล้วและอนุญาตให้เบราว์เซอร์เปิดแอปภายนอก';
                 const launcher = document.createElement('a');
