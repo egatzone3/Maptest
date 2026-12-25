@@ -722,6 +722,13 @@
                     <h4 class="text-2xl font-bold text-orange-300">เมนูแอดมิน</h4>
                     <button id="closeAdminModalBtn" class="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-500">กลับหน้าหลัก</button>
                 </div>
+                <section class="order-first mb-8 rounded-xl border border-cyan-500/30 bg-cyan-950/20 p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div><h5 class="text-lg font-bold text-cyan-200">ซิงก์ปฏิทิน</h5><p class="mt-1 text-xs text-gray-400">นำกิจกรรมจากปฏิทินหน่วยงานและวันหยุดประเทศไทยเข้าสู่ปฏิทินงาน MapEgat</p></div>
+                        <button type="button" id="syncMapEgatCalendarBtn" class="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-600">อัปเดตจากปฏิทินหน่วยงาน</button>
+                    </div>
+                    <p id="syncMapEgatCalendarStatus" class="mt-3 text-xs text-gray-400" aria-live="polite">ยังไม่ได้อัปเดต</p>
+                </section>
                 <div id="adminContent" class="flex flex-col">
                     <form id="newsForm" class="order-3 space-y-4">
                         <input type="hidden" id="newsId">
@@ -1667,6 +1674,20 @@
             refreshCalendarEventsBtn?.addEventListener('click', loadCalendarEvents);
             calendarEventsSearch?.addEventListener('input', () => renderCalendarEvents(calendarEventData));
             calendarEventsMonthFilter?.addEventListener('change', () => renderCalendarEvents(calendarEventData));
+            document.getElementById('syncMapEgatCalendarBtn')?.addEventListener('click', () => {
+                const status = document.getElementById('syncMapEgatCalendarStatus');
+                const syncKey = window.prompt('กรุณาใส่คีย์ซิงก์ของแอดมิน (MAPEGAT_SYNC_KEY)');
+                if (!syncKey) return;
+                status.textContent = 'กำลังซิงก์ข้อมูลปฏิทิน...';
+                const callbackName = `egatCalendarSyncCallback_${Date.now()}`;
+                const script = document.createElement('script');
+                const cleanup = () => { delete window[callbackName]; script.remove(); };
+                const timer = setTimeout(() => { cleanup(); status.textContent = 'ซิงก์ไม่สำเร็จ: หมดเวลารอการตอบกลับ'; }, 30000);
+                window[callbackName] = payload => { clearTimeout(timer); cleanup(); status.textContent = payload?.ok ? `ซิงก์สำเร็จ: ${payload.message}` : `ซิงก์ไม่สำเร็จ: ${payload?.error || 'ไม่ทราบสาเหตุ'}`; if (payload?.ok) loadCalendarEvents(); };
+                script.onerror = () => { clearTimeout(timer); cleanup(); status.textContent = 'เชื่อมต่อ CalendarApi ไม่สำเร็จ'; };
+                script.src = `${calendarEventsApiUrl}?action=sync&key=${encodeURIComponent(syncKey)}&callback=${callbackName}`;
+                document.head.appendChild(script);
+            });
             let routeRecorderMap = null;
             let routeRecorderPolyline = null;
             let routeRecorderMarker = null;
