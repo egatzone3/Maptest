@@ -604,6 +604,17 @@
             <div class="w-full overflow-hidden rounded-xl bg-white shadow-inner" style="height: min(78vh, 820px); min-height: 520px;">
                 <iframe id="workCalendarIframe" src="https://calendar.google.com/calendar/embed?src=iqhufm8ntnmce5ot47l5lnqr9c%40group.calendar.google.com&src=th.th%23holiday%40group.v.calendar.google.com&ctz=Asia%2FBangkok" style="border:0" width="100%" height="100%" frameborder="0" scrolling="no" title="ปฏิทินงานและวันหยุดประเทศไทย"></iframe>
             </div>
+            <div class="mt-6 rounded-xl border border-cyan-500/30 bg-gray-900/60 p-4">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h4 class="text-xl font-bold text-cyan-200">รายละเอียดกิจกรรม</h4>
+                        <p class="mt-1 text-xs text-gray-400">แสดงข้อมูลกิจกรรมจากปฏิทินงานและวันหยุดประเทศไทย</p>
+                    </div>
+                    <button type="button" id="refreshCalendarEventsBtn" class="rounded-lg bg-cyan-700 px-3 py-2 text-sm font-bold text-white hover:bg-cyan-600">รีเฟรชรายละเอียด</button>
+                </div>
+                <p id="calendarEventsStatus" class="mb-3 text-sm text-gray-400" aria-live="polite">กำลังเตรียมโหลดรายละเอียดกิจกรรม...</p>
+                <div id="calendarEventsList" class="grid grid-cols-1 gap-3 lg:grid-cols-2"></div>
+            </div>
             <p class="mt-3 text-xs text-gray-500">หากปฏิทินหรือรายละเอียดกิจกรรมถูกจำกัดสิทธิ์ ผู้ใช้งานอาจต้องเข้าสู่ระบบ Gmail ตามสิทธิ์ของปฏิทิน</p>
         </section>
 
@@ -1484,6 +1495,9 @@
             const calendarBtn = document.getElementById('calendarBtn');
             const calendarSection = document.getElementById('calendarSection');
             const closeCalendarBtn = document.getElementById('closeCalendarBtn');
+            const calendarEventsStatus = document.getElementById('calendarEventsStatus');
+            const calendarEventsList = document.getElementById('calendarEventsList');
+            const refreshCalendarEventsBtn = document.getElementById('refreshCalendarEventsBtn');
             const favoritesBtn = document.getElementById('favoritesBtn');
             const recentBtn = document.getElementById('recentBtn');
             const refreshPageBtn = document.getElementById('refreshPageBtn');
@@ -1554,8 +1568,32 @@
                 lineCatalogSection?.classList.add('hidden');
                 routeRecorderSection?.classList.add('hidden');
                 calendarSection?.classList.toggle('hidden', !showCalendar);
-                if (showCalendar) window.recordUsageHistory?.('calendar', 'ปฏิทินงาน', 'เปิดหน้าปฏิทินงาน Google Calendar');
+                if (showCalendar) { window.recordUsageHistory?.('calendar', 'ปฏิทินงาน', 'เปิดหน้าปฏิทินงาน Google Calendar'); loadCalendarEvents(); }
             };
+            const calendarEventsApiUrl = 'https://script.google.com/macros/s/AKfycbzZAq6ceBwaD3b9VDagiqHdlerI_GZGB3IPglFdYfWGUI893bDtzcUxCoy_SfSbeNsZ-g/exec';
+            const renderCalendarEvents = events => {
+                if (!calendarEventsList) return;
+                if (!events.length) { calendarEventsList.innerHTML = '<p class="rounded-lg border border-dashed border-gray-700 p-5 text-center text-gray-400 lg:col-span-2">ไม่พบกิจกรรมในช่วงเวลาที่กำหนด</p>'; return; }
+                calendarEventsList.innerHTML = events.map(event => {
+                    const time = event.allDay ? 'ทั้งวัน' : `${escapeXml(event.startTime || '')}${event.endTime ? `–${escapeXml(event.endTime)} น.` : ''}`;
+                    const description = String(event.description || '').trim();
+                    return `<article class="rounded-xl border border-gray-700 bg-gray-800 p-4 shadow-lg"><div class="flex gap-3"><span class="mt-1 h-3 w-3 shrink-0 rounded-full" style="background:${escapeXml(event.color || '#06b6d4')}"></span><div class="min-w-0 flex-1"><p class="text-xs font-bold" style="color:${escapeXml(event.color || '#67e8f9')}">${escapeXml(event.calendarName || 'ปฏิทิน')}</p><h5 class="mt-1 break-words text-lg font-bold text-white">${escapeXml(event.title || 'ไม่ระบุชื่อกิจกรรม')}</h5><p class="mt-2 text-sm text-cyan-100">${escapeXml(event.startDate || '-')} | ${time}</p>${event.location ? `<p class="mt-1 text-sm text-gray-300">สถานที่: ${escapeXml(event.location)}</p>` : ''}${description ? `<p class="mt-2 whitespace-pre-line text-sm text-gray-400">${escapeXml(description)}</p>` : ''}</div></div></article>`;
+                }).join('');
+            };
+            const loadCalendarEvents = () => {
+                if (!calendarEventsStatus || !calendarEventsList) return;
+                if (!calendarEventsApiUrl || calendarEventsApiUrl.startsWith('ใส่_')) { calendarEventsStatus.textContent = 'ยังไม่ได้ตั้งค่า URL ของ CalendarApi.gs — สามารถดูปฏิทินด้านบนได้ตามปกติ'; calendarEventsList.innerHTML = '<p class="rounded-lg border border-dashed border-gray-700 p-5 text-center text-gray-400 lg:col-span-2">กรุณา Deploy CalendarApi.gs แล้วนำ Web App URL มาใส่ในตัวแปร calendarEventsApiUrl</p>'; return; }
+                calendarEventsStatus.textContent = 'กำลังโหลดรายละเอียดกิจกรรม...';
+                const callbackName = `egatCalendarCallback_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+                const script = document.createElement('script');
+                const cleanup = () => { delete window[callbackName]; script.remove(); };
+                const timer = setTimeout(() => { cleanup(); calendarEventsStatus.textContent = 'โหลดรายละเอียดไม่สำเร็จ กรุณาตรวจสอบ URL หรือสิทธิ์ปฏิทิน'; }, 15000);
+                window[callbackName] = payload => { clearTimeout(timer); cleanup(); if (!payload?.ok) { calendarEventsStatus.textContent = `โหลดรายละเอียดไม่สำเร็จ: ${payload?.error || 'ไม่ทราบสาเหตุ'}`; return; } renderCalendarEvents(payload.events || []); calendarEventsStatus.textContent = `ข้อมูลล่าสุด ${new Date(payload.generatedAt || Date.now()).toLocaleString('th-TH')} | ${payload.events?.length || 0} รายการ`; };
+                script.onerror = () => { clearTimeout(timer); cleanup(); calendarEventsStatus.textContent = 'เชื่อมต่อ CalendarApi.gs ไม่สำเร็จ'; };
+                script.src = `${calendarEventsApiUrl}?daysBack=30&daysForward=365&callback=${callbackName}`;
+                document.head.appendChild(script);
+            };
+            refreshCalendarEventsBtn?.addEventListener('click', loadCalendarEvents);
             let routeRecorderMap = null;
             let routeRecorderPolyline = null;
             let routeRecorderMarker = null;
