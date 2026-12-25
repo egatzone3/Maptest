@@ -1683,7 +1683,7 @@
                 const script = document.createElement('script');
                 const cleanup = () => { delete window[callbackName]; script.remove(); };
                 const timer = setTimeout(() => { cleanup(); status.textContent = 'ซิงก์ไม่สำเร็จ: หมดเวลารอการตอบกลับ'; }, 30000);
-                window[callbackName] = payload => { clearTimeout(timer); cleanup(); status.textContent = payload?.ok ? `ซิงก์สำเร็จ: ${payload.message}` : `ซิงก์ไม่สำเร็จ: ${payload?.error || 'ไม่ทราบสาเหตุ'}`; if (payload?.ok) loadCalendarEvents(); };
+                window[callbackName] = payload => { clearTimeout(timer); cleanup(); const resultMessage = payload?.message || payload?.result || (payload?.events ? 'Web App ยังเป็นเวอร์ชันอ่านข้อมูลอย่างเดียว กรุณา Deploy CalendarApi.gs รุ่นล่าสุด' : 'ไม่พบข้อความตอบกลับจากการซิงก์'); status.textContent = payload?.ok ? `ซิงก์สำเร็จ: ${resultMessage}` : `ซิงก์ไม่สำเร็จ: ${payload?.error || 'ไม่ทราบสาเหตุ'}`; if (payload?.ok && payload?.message) loadCalendarEvents(); };
                 script.onerror = () => { clearTimeout(timer); cleanup(); status.textContent = 'เชื่อมต่อ CalendarApi ไม่สำเร็จ'; };
                 script.src = `${calendarEventsApiUrl}?action=sync&key=${encodeURIComponent(syncKey)}&callback=${callbackName}`;
                 document.head.appendChild(script);
