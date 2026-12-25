@@ -1573,12 +1573,37 @@
             const calendarEventsApiUrl = 'https://script.google.com/macros/s/AKfycbzZAq6ceBwaD3b9VDagiqHdlerI_GZGB3IPglFdYfWGUI893bDtzcUxCoy_SfSbeNsZ-g/exec';
             const renderCalendarEvents = events => {
                 if (!calendarEventsList) return;
-                if (!events.length) { calendarEventsList.innerHTML = '<p class="rounded-lg border border-dashed border-gray-700 p-5 text-center text-gray-400 lg:col-span-2">ไม่พบกิจกรรมในช่วงเวลาที่กำหนด</p>'; return; }
-                calendarEventsList.innerHTML = events.map(event => {
-                    const time = event.allDay ? 'ทั้งวัน' : `${escapeXml(event.startTime || '')}${event.endTime ? `–${escapeXml(event.endTime)} น.` : ''}`;
-                    const description = String(event.description || '').trim();
-                    return `<article class="rounded-xl border border-gray-700 bg-gray-800 p-4 shadow-lg"><div class="flex gap-3"><span class="mt-1 h-3 w-3 shrink-0 rounded-full" style="background:${escapeXml(event.color || '#06b6d4')}"></span><div class="min-w-0 flex-1"><p class="text-xs font-bold" style="color:${escapeXml(event.color || '#67e8f9')}">${escapeXml(event.calendarName || 'ปฏิทิน')}</p><h5 class="mt-1 break-words text-lg font-bold text-white">${escapeXml(event.title || 'ไม่ระบุชื่อกิจกรรม')}</h5><p class="mt-2 text-sm text-cyan-100">${escapeXml(event.startDate || '-')} | ${time}</p>${event.location ? `<p class="mt-1 text-sm text-gray-300">สถานที่: ${escapeXml(event.location)}</p>` : ''}${description ? `<p class="mt-2 whitespace-pre-line text-sm text-gray-400">${escapeXml(description)}</p>` : ''}</div></div></article>`;
-                }).join('');
+                const monthLabel = monthKey => {
+                    if (monthKey === 'ไม่ระบุเดือน') return monthKey;
+                    const [year, month] = monthKey.split('-').map(Number);
+                    return new Date(year, month - 1, 1).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+                };
+                const renderCalendarColumn = (title, subtitle, columnEvents, accent) => {
+                    const monthGroups = new Map();
+                    columnEvents.forEach(event => {
+                        const dateParts = String(event.startDate || '').split('/');
+                        const monthKey = dateParts.length === 3 ? `${dateParts[2]}-${dateParts[1]}` : 'ไม่ระบุเดือน';
+                        if (!monthGroups.has(monthKey)) monthGroups.set(monthKey, []);
+                        monthGroups.get(monthKey).push(event);
+                    });
+                    const monthHtml = Array.from(monthGroups.entries()).map(([monthKey, monthEvents]) => `
+                        <section class="rounded-xl border border-red-500/30 bg-gray-950/30 p-3">
+                            <h6 class="mb-3 border-b border-red-500/40 pb-2 text-base font-bold text-red-400">${escapeXml(monthLabel(monthKey))}</h6>
+                            <div class="space-y-2">
+                                ${monthEvents.map(event => {
+                                    const time = event.allDay ? 'ทั้งวัน' : `${escapeXml(event.startTime || '')}${event.endTime ? `–${escapeXml(event.endTime)} น.` : ''}`;
+                                    const description = String(event.description || '').trim();
+                                    const location = String(event.location || '').trim();
+                                    return `<details class="group rounded-lg border border-gray-700 bg-gray-800 shadow-lg"><summary class="flex cursor-pointer list-none items-center gap-3 p-3 [&::-webkit-details-marker]:hidden"><span class="h-3 w-3 shrink-0 rounded-full" style="background:${escapeXml(event.color || accent)}"></span><span class="min-w-0 flex-1"><span class="block truncate text-sm font-bold text-white">${escapeXml(event.title || 'ไม่ระบุชื่อกิจกรรม')}</span><span class="mt-1 block text-xs text-cyan-100">${escapeXml(event.startDate || '-')} | ${time}</span></span><span class="shrink-0 text-xs text-gray-400 group-open:hidden">กดดู</span><span class="hidden shrink-0 text-xs text-gray-400 group-open:inline">ย่อ</span></summary><div class="border-t border-gray-700 px-3 pb-3 pt-2"><p class="text-xs font-bold" style="color:${escapeXml(event.color || accent)}">${escapeXml(event.calendarName || title)}</p>${location ? `<p class="mt-2 text-sm text-gray-300">สถานที่: ${escapeXml(location)}</p>` : ''}${description ? `<p class="mt-2 whitespace-pre-line text-sm text-gray-400">${escapeXml(description)}</p>` : '<p class="mt-2 text-sm text-gray-500">ไม่มีรายละเอียดเพิ่มเติม</p>'}</div></details>`;
+                                }).join('')}
+                            </div>
+                        </section>`).join('');
+                    return `<section class="min-w-0 rounded-xl border border-gray-700 bg-gray-900/70 p-4"><div class="mb-4 border-b border-gray-700 pb-3"><h5 class="text-lg font-bold" style="color:${accent}">${title}</h5><p class="mt-1 text-xs text-gray-400">${subtitle}</p></div>${monthHtml || '<p class="rounded-lg border border-dashed border-gray-700 p-5 text-center text-sm text-gray-500">ไม่มีกิจกรรมในช่วงเวลาที่กำหนด</p>'}</section>`;
+                };
+                const holidays = events.filter(event => event.calendarId === 'holiday' || event.calendarName === 'วันหยุดประเทศไทย');
+                const workEvents = events.filter(event => event.calendarId === 'work' || event.calendarName === 'ปฏิทินงาน');
+                calendarEventsList.className = 'grid grid-cols-1 gap-4 lg:grid-cols-2';
+                calendarEventsList.innerHTML = `${renderCalendarColumn('วันหยุดประเทศไทย', 'ปฏิทินวันหยุดและวันสำคัญ', holidays, '#f87171')}${renderCalendarColumn('ปฏิทินงานหน่วยงาน', 'กิจกรรมและกำหนดการของหน่วยงาน', workEvents, '#e11d48')}`;
             };
             const loadCalendarEvents = () => {
                 if (!calendarEventsStatus || !calendarEventsList) return;
